@@ -1148,6 +1148,8 @@ input[type=file]{width:100%;padding:10px;border-radius:11px;border:1px dashed va
 .bayar-rinci{margin-top:4px;font-size:13px;font-weight:700;color:var(--redup)}
 .bukti-gambar{display:block;max-width:100%;margin-top:10px;border-radius:12px;border:1px solid var(--garis)}
 .profil-kisi{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 16px}
+.soal-gbr-tunda{display:grid;place-items:center;min-height:120px;max-width:520px}
+.soal-gbr-tunggu{font-size:13px;font-weight:700;color:var(--redup)}
 .soal-gbr{display:block;margin:0 0 16px;border-radius:14px;overflow:hidden;
   border:1px solid var(--garis);background:rgba(var(--kaca),.5);max-width:520px}
 .soal-gbr img{display:block;width:100%;height:auto}
@@ -2467,7 +2469,8 @@ function uraiSoal(teks){
     var mP = l.match(/^(?:pembahasan|penjelasan|alasan|rasional)\s*[:.\-]\s*(.*)$/i);
     // Baris "Gambar: https://..." atau tautan gambar telanjang.
     var mG = l.match(/^(?:gambar|foto|image)\s*[:.\-]\s*(\S+)/i) ||
-             l.match(/^(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)$/i);
+             l.match(/^(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)$/i) ||
+             l.match(/^(data:image\/[a-z]+;base64,\S+)$/i);
 
     if(mG && cur){ cur.gambar = mG[1]; continue; }
 
@@ -2515,7 +2518,11 @@ function normalSoal(o){
   // Gambar soal dipakai sebagai tautan, bukan diunggah: satu entri kuis bisa
   // berisi puluhan soal, dan menanam gambarnya membuat arsip membengkak dan
   // lambat dimuat untuk semua orang.
-  var gbr = urlAman(o.gambar || o.image || o.img || "");
+  var mentahGbr = String(o.gambar || o.image || o.img || "").trim();
+  // "bk:<id>" menunjuk gambar yang tersimpan di server, bukan alamat luar.
+  var gbr = /^bk:[A-Za-z0-9_-]+$/.test(mentahGbr) ? mentahGbr
+          : /^data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+$/i.test(mentahGbr) ? mentahGbr
+          : (urlAman(mentahGbr) || "");
   return {q:q, opsi:opsi, jawaban:jw,
           gambar: gbr || "",
           penjelasan:String(o.penjelasan || o.pembahasan || o.explanation || "").trim()};
@@ -2524,11 +2531,40 @@ function normalSoal(o){
 /* Gambar soal ditampilkan sebelum pilihan jawaban, dan tetap bisa diperbesar
    lewat tautan supaya bacaan EKG atau foto rontgen kecil masih terbaca. */
 function gambarSoal(sl){
-  var u = urlAman(sl && sl.gambar);
+  var g = String((sl && sl.gambar) || "").trim();
+  if(!g) return "";
+  // Gambar tersimpan diambil belakangan lewat pasangGambarSoal(); isinya
+  // tidak ikut entri supaya arsipnya tetap enteng saat dimuat.
+  if(g.indexOf("bk:") === 0){
+    return '<span class="soal-gbr soal-gbr-tunda" data-gbr="' + esc(g.slice(3)) +
+           '"><span class="soal-gbr-tunggu">Memuat gambar\u2026</span></span>';
+  }
+  var u = /^data:image\//i.test(g) ? g : urlAman(g);
   if(!u) return "";
   return '<a class="soal-gbr" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" ' +
          'title="Buka gambar ukuran penuh"><img src="' + esc(u) +
          '" alt="Gambar untuk soal ini" loading="lazy" referrerpolicy="no-referrer"></a>';
+}
+
+/* Mengisi gambar soal yang tersimpan di server. Dipanggil setelah panggung
+   digambar; kalau tidak ada yang tertunda, tidak melakukan apa-apa. */
+function pasangGambarSoal(){
+  var tunda = panggung.querySelectorAll("[data-gbr]");
+  if(!tunda.length) return;
+  Array.prototype.forEach.call(tunda, async function(el){
+    if(el.dataset.sudah) return;
+    el.dataset.sudah = "1";
+    var durl = await ambilLampiran({id:el.dataset.gbr});
+    if(!durl){
+      el.innerHTML = '<span class="soal-gbr-tunggu">Gambarnya tidak bisa diambil.</span>';
+      return;
+    }
+    el.innerHTML = '<img alt="Gambar untuk soal ini">';
+    el.querySelector("img").src = durl;
+    el.classList.remove("soal-gbr-tunda");
+    el.style.cursor = "zoom-in";
+    el.addEventListener("click", function(){ window.open(durl, "_blank", "noopener"); });
+  });
 }
 
 function soalKeTeks(list){
@@ -3462,6 +3498,7 @@ function viewDetail(){
   pasangCari();
   pasangLampiran(e);
   pasangTabIsi();
+  pasangGambarSoal();
 
   document.getElementById("balik").addEventListener("click", function(){ ui.view = "arsip"; ui.entriId = null; render(); });
   var m = document.getElementById("mulai");
@@ -3800,6 +3837,7 @@ function viewKuis(){
     h += "</section>";
 
     panggung.innerHTML = h;
+    pasangGambarSoal();
     document.getElementById("keluar").addEventListener("click", tutupKuis);
     document.getElementById("ulang").addEventListener("click", function(){ mulaiKuis(e, null); });
     var us = document.getElementById("ulangSalah");
@@ -3869,6 +3907,7 @@ function viewKuis(){
 
   h += "</section>";
   panggung.innerHTML = h;
+  pasangGambarSoal();
 
   document.getElementById("balik").addEventListener("click", tutupKuis);
 
@@ -4256,7 +4295,13 @@ function viewEditor(){
   h += '<div class="b" id="kotakSoal"' + (e.tipe === "kuis" ? "" : ' style="display:none"') + '>';
   h += '<label for="fSoal">Soal</label>';
   h += '<textarea id="fSoal" class="mono" placeholder="1. Pertanyaan\u2026&#10;Gambar: https://\u2026 (boleh dilewati)&#10;A. opsi&#10;B. opsi&#10;Jawaban: B&#10;Pembahasan: \u2026">' + esc(soalKeTeks(e.soal)) + "</textarea>";
-  h += '<span class="bantu">Tempel latihan soal apa adanya. Dikenali: <code>1.</code>, <code>A.</code>, <code>Jawaban: B</code>, <code>Pembahasan:</code>, dan <code>Gambar: https://\u2026</code> untuk soal bergambar. JSON juga diterima. <b id="hitungSoal"></b></span></div>';
+  h += '<span class="bantu">Tempel latihan soal apa adanya. Dikenali: <code>1.</code>, <code>A.</code>, <code>Jawaban: B</code>, <code>Pembahasan:</code>, dan <code>Gambar: https://\u2026</code> untuk soal bergambar. JSON juga diterima. <b id="hitungSoal"></b></span>';
+  h += '<div class="kotak-aksi" style="margin-top:9px">';
+  h += '<button class="t kcl" id="gbrUnggah" type="button">+ Unggah gambar soal</button>';
+  h += '<select id="gbrMutu" class="massal-tipe"><option value="hemat">Hemat \u00B7 ringan</option>' +
+       '<option value="jernih">Jernih \u00B7 lebih besar</option></select>';
+  h += '<span id="gbrKabar" class="bantu" style="align-self:center"></span></div>';
+  h += '<input type="file" id="gbrInput" accept="image/*" hidden></div>';
 
   h += '<div class="b"><label for="fSumber">Sumber</label>';
   h += '<input id="fSumber" type="text" value="' + esc(e.sumber) + '" placeholder="Buku, pembimbing, atau tautan"></div>';
@@ -4648,6 +4693,57 @@ function viewEditor(){
     modeTulis();
   });
 
+  /* Unggah gambar untuk soal. Gambarnya dikecilkan dulu, lalu disimpan di
+     kunci tersendiri seperti lampiran entri \u2014 bukan ditanam ke dalam
+     entri \u2014 supaya satu kuis berisi puluhan gambar tetap enteng dimuat. */
+  var gbrInput = document.getElementById("gbrInput");
+  var gbrTombol = document.getElementById("gbrUnggah");
+  if(gbrTombol && gbrInput){
+    gbrTombol.addEventListener("click", function(){ gbrInput.click(); });
+    gbrInput.addEventListener("change", async function(){
+      var kabar = document.getElementById("gbrKabar");
+      var f = (gbrInput.files || [])[0];
+      gbrInput.value = "";
+      if(!f) return;
+      kabar.style.color = "var(--redup)";
+      kabar.textContent = "Mengecilkan\u2026";
+      var kecil;
+      try{ kecil = await kecilkanGambar(f, document.getElementById("gbrMutu").value); }
+      catch(err){ kabar.textContent = err.message; kabar.style.color = "var(--buruk)"; return; }
+
+      var asli = Math.round(f.size / 1024);
+      var jadi = Math.round(kecil.bita / 1024);
+      var rujuk;
+
+      if(SERVER.ada){
+        // Entri baru butuh id lebih dulu supaya gambarnya bisa ditautkan.
+        if(!e.id) e.id = idBaru("e");
+        var idG = idBaru("g").replace(/[^A-Za-z0-9_-]/g, "");
+        kabar.textContent = "Mengunggah\u2026";
+        var ju = await srv("lampiranSimpan", {
+          id:idG, entriId:e.id, nama:f.name, mime:kecil.mime, data:kecil.data
+        });
+        if(ju.galat){ kabar.textContent = ju.galat; kabar.style.color = "var(--buruk)"; return; }
+        rujuk = "bk:" + idG;
+      } else {
+        // Tanpa server, gambarnya ikut tersimpan di peramban ini saja.
+        rujuk = "data:" + kecil.mime + ";base64," + kecil.data;
+      }
+
+      var taS = document.getElementById("fSoal");
+      var sisip = "Gambar: " + rujuk + "\n";
+      var pos = taS.selectionStart;
+      var kiri = taS.value.lastIndexOf("\n", pos - 1) + 1;
+      taS.value = taS.value.slice(0, kiri) + sisip + taS.value.slice(kiri);
+      taS.dispatchEvent(new Event("input", {bubbles:true}));
+      taS.focus();
+      taS.setSelectionRange(kiri + sisip.length, kiri + sisip.length);
+
+      kabar.style.color = "var(--baik)";
+      kabar.textContent = asli + " KB \u2192 " + jadi + " KB (" + kecil.lebar + "\u00D7" + kecil.tinggi + "). Barisnya disisipkan di soal ini.";
+    });
+  }
+
   var inpBerkasE = document.getElementById("fBerkas");
   if(inpBerkasE) inpBerkasE.addEventListener("change", async function(){
     var kabar = document.getElementById("fBerkasKabar");
@@ -4904,6 +5000,7 @@ function bagianKlarifikasi(){
 }
 
 function pasangKlarifikasi(){
+  pasangGambarSoal();
   pasangKlarifikasi();
 }
 
@@ -5472,6 +5569,50 @@ function kecilkanGambar(berkas, sisiMaks){
     };
     img.onerror = function(){ URL.revokeObjectURL(url); gagal(new Error("Gambarnya tidak bisa dibuka.")); };
     img.src = url;
+  });
+}
+
+/* Mengecilkan gambar sebelum diunggah. Foto ponsel 4 MB jadi puluhan KB,
+   dan itu bedanya antara kuis yang enteng dan kuis yang bikin lemot.
+
+   Catatan penting: JPEG mutu rendah merusak garis tipis, dan di EKG atau
+   rontgen garis tipis itulah yang jadi kunci soalnya. Karena itu ada dua
+   tingkat, dan ukurannya dilaporkan supaya pemakainya bisa menimbang. */
+var MUTU_GAMBAR = {
+  hemat:  {px: 1000, mutu: 0.55, nm: "Hemat"},
+  jernih: {px: 1600, mutu: 0.82, nm: "Jernih"}
+};
+
+function kecilkanGambar(berkas, tingkat){
+  var set = MUTU_GAMBAR[tingkat] || MUTU_GAMBAR.hemat;
+  return new Promise(function(selesai, gagal){
+    var fr = new FileReader();
+    fr.onerror = function(){ gagal(new Error("Gambarnya gagal dibaca.")); };
+    fr.onload = function(){
+      var img = new Image();
+      img.onerror = function(){ gagal(new Error("Berkas itu bukan gambar yang bisa dibaca.")); };
+      img.onload = function(){
+        var w = img.naturalWidth, t = img.naturalHeight;
+        var skala = Math.min(1, set.px / Math.max(w, t));
+        var kanvas = document.createElement("canvas");
+        kanvas.width = Math.max(1, Math.round(w * skala));
+        kanvas.height = Math.max(1, Math.round(t * skala));
+        var ktx = kanvas.getContext("2d");
+        // Latar putih: PNG transparan kalau dijadikan JPEG akan jadi hitam.
+        ktx.fillStyle = "#fff";
+        ktx.fillRect(0, 0, kanvas.width, kanvas.height);
+        ktx.drawImage(img, 0, 0, kanvas.width, kanvas.height);
+        var durl = kanvas.toDataURL("image/jpeg", set.mutu);
+        var b64 = durl.slice(durl.indexOf(",") + 1);
+        selesai({
+          data: b64, mime: "image/jpeg",
+          bita: Math.round(b64.length * 0.75),
+          lebar: kanvas.width, tinggi: kanvas.height
+        });
+      };
+      img.src = String(fr.result);
+    };
+    fr.readAsDataURL(berkas);
   });
 }
 
