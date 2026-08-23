@@ -213,7 +213,8 @@ var SKEMA_ENTRI = {
                 q: { type: "string" },
                 opsi: { type: "array", items: { type: "string" } },
                 jawaban: { type: "integer" },
-                penjelasan: { type: "string" }
+                gambar: { type: "string" },
+          penjelasan: { type: "string" }
               },
               required: ["q", "opsi", "jawaban", "penjelasan"],
               additionalProperties: false
@@ -464,7 +465,8 @@ var TUGAS = {
       "BATAS: hanya boleh memakai isi materi yang diberikan. Kalau materinya tidak cukup " +
       "untuk membuat soal yang layak, buat lebih sedikit soal — jangan mengarang fakta, " +
       "angka, atau dosis yang tidak ada di materi. Kolom \"isi\" diisi ringkasan satu " +
-      "paragraf tentang cakupan kuis ini.",
+      "paragraf tentang cakupan kuis ini." +
+      "\n\nGAMBAR SOAL: kalau materi yang diberikan memuat alamat gambar (EKG, rontgen, foto klinis, bagan) yang memang bagian dari sebuah soal, salin alamatnya ke kolom \"gambar\" pada soal itu. Harus alamat http/https yang benar-benar ada di materi \u2014 JANGAN mengarang alamat, jangan memakai contoh, jangan menebak. Kalau tidak ada, kosongkan.",
     skema: SKEMA_ENTRI
   },
   bahasSoal: {
@@ -513,7 +515,8 @@ var TUGAS = {
       "\"opsi\". Periksa ulang setiap kunci: kalau kunci di soal aslinya keliru, " +
       "perbaiki dan jelaskan di pembahasan. Setiap pembahasan harus menerangkan " +
       "kenapa kuncinya benar DAN kenapa opsi lain salah. Kolom \"isi\" diisi ringkasan " +
-      "satu paragraf tentang cakupan kuis ini.",
+      "satu paragraf tentang cakupan kuis ini." +
+      "\n\nGAMBAR SOAL: kalau materi yang diberikan memuat alamat gambar (EKG, rontgen, foto klinis, bagan) yang memang bagian dari sebuah soal, salin alamatnya ke kolom \"gambar\" pada soal itu. Harus alamat http/https yang benar-benar ada di materi \u2014 JANGAN mengarang alamat, jangan memakai contoh, jangan menebak. Kalau tidak ada, kosongkan.",
     skema: SKEMA_ENTRI
   },
   klarifikasi: {

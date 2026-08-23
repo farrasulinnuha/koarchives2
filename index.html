@@ -1148,6 +1148,11 @@ input[type=file]{width:100%;padding:10px;border-radius:11px;border:1px dashed va
 .bayar-rinci{margin-top:4px;font-size:13px;font-weight:700;color:var(--redup)}
 .bukti-gambar{display:block;max-width:100%;margin-top:10px;border-radius:12px;border:1px solid var(--garis)}
 .profil-kisi{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 16px}
+.soal-gbr{display:block;margin:0 0 16px;border-radius:14px;overflow:hidden;
+  border:1px solid var(--garis);background:rgba(var(--kaca),.5);max-width:520px}
+.soal-gbr img{display:block;width:100%;height:auto}
+.soal-gbr:hover{border-color:var(--a2)}
+.tinjau-item .soal-gbr,.qq + .soal-gbr{max-width:340px;margin-top:8px}
 .massal-bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:12px;
   padding:11px 13px;border-radius:14px;border:1px solid var(--a2);background:rgba(var(--kaca),.6)}
 .massal-tipe{padding:6px 10px;border-radius:9px;border:1px solid var(--garis);
@@ -2460,6 +2465,11 @@ function uraiSoal(teks){
     var mO = l.match(/^([A-Ea-e])\s*[.)]\s+(.*)$/);
     var mK = l.match(/^(?:jawaban|kunci|kunci jawaban|jawab)\s*[:.\-]\s*([A-Ea-e0-9])/i);
     var mP = l.match(/^(?:pembahasan|penjelasan|alasan|rasional)\s*[:.\-]\s*(.*)$/i);
+    // Baris "Gambar: https://..." atau tautan gambar telanjang.
+    var mG = l.match(/^(?:gambar|foto|image)\s*[:.\-]\s*(\S+)/i) ||
+             l.match(/^(https?:\/\/\S+\.(?:png|jpe?g|gif|webp)(?:\?\S*)?)$/i);
+
+    if(mG && cur){ cur.gambar = mG[1]; continue; }
 
     if(mK && cur){
       var k = mK[1].toUpperCase();
@@ -2473,7 +2483,7 @@ function uraiSoal(teks){
     // baru: pembahasan sering memuat langkah "1. ... 2. ...". Soal sungguhan
     // selalu disusul pilihan jawaban, jadi itu yang dijadikan penentu.
     if(mQ && (mode !== "bahas" || (!/^\s/.test(raw) && soalBaruDiSini(lines, i)))){
-      tutup(); cur = {q:mQ[2], opsi:[], jawaban:-1, penjelasan:""}; mode = "q"; continue;
+      tutup(); cur = {q:mQ[2], opsi:[], jawaban:-1, penjelasan:"", gambar:""}; mode = "q"; continue;
     }
     if(cur){
       if(mode === "bahas") cur.penjelasan += (cur.penjelasan ? "\n" : "") + l;
@@ -2502,12 +2512,29 @@ function normalSoal(o){
   jw = Number(jw);
   if(!q || opsi.length < 2) return null;
   if(!(jw >= 0 && jw < opsi.length)) jw = 0;
-  return {q:q, opsi:opsi, jawaban:jw, penjelasan:String(o.penjelasan || o.pembahasan || o.explanation || "").trim()};
+  // Gambar soal dipakai sebagai tautan, bukan diunggah: satu entri kuis bisa
+  // berisi puluhan soal, dan menanam gambarnya membuat arsip membengkak dan
+  // lambat dimuat untuk semua orang.
+  var gbr = urlAman(o.gambar || o.image || o.img || "");
+  return {q:q, opsi:opsi, jawaban:jw,
+          gambar: gbr || "",
+          penjelasan:String(o.penjelasan || o.pembahasan || o.explanation || "").trim()};
+}
+
+/* Gambar soal ditampilkan sebelum pilihan jawaban, dan tetap bisa diperbesar
+   lewat tautan supaya bacaan EKG atau foto rontgen kecil masih terbaca. */
+function gambarSoal(sl){
+  var u = urlAman(sl && sl.gambar);
+  if(!u) return "";
+  return '<a class="soal-gbr" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" ' +
+         'title="Buka gambar ukuran penuh"><img src="' + esc(u) +
+         '" alt="Gambar untuk soal ini" loading="lazy" referrerpolicy="no-referrer"></a>';
 }
 
 function soalKeTeks(list){
   return (list || []).map(function(s, i){
     var b = (i+1) + ". " + s.q + "\n";
+    if(s.gambar) b += "Gambar: " + s.gambar + "\n";
     s.opsi.forEach(function(o, k){ b += String.fromCharCode(65+k) + ". " + o + "\n"; });
     b += "Jawaban: " + String.fromCharCode(65 + s.jawaban) + "\n";
     if(s.penjelasan) b += "Pembahasan: " + String(s.penjelasan).replace(/\n/g, "\n  ") + "\n";
@@ -3763,6 +3790,7 @@ function viewKuis(){
       h += '<div class="tinjau-item">';
       h += '<div class="sl" style="color:' + warna + '">Soal ' + (n + 1) + " \u00B7 " + status + "</div>";
       h += '<p class="qq">' + esc(s.q) + "</p>";
+      h += gambarSoal(s);
       h += '<p class="nn">Kunci: <b>' + esc(s.opsi[s.jawaban]) + "</b>";
       if(j && !j.benar) h += " \u00B7 Jawabanmu: " + esc(s.opsi[j.pilih]);
       h += "</p>";
@@ -3795,6 +3823,7 @@ function viewKuis(){
 
   h += papanNomor(k);
 
+  h += gambarSoal(s);
   h += '<p class="soal-teks"><span class="soal-no">Soal ' + (k.pos + 1) + " dari " + k.urut.length +
        (k.ragu[si] ? " \u00B7 ditandai ragu-ragu" : "") + "</span><br>" + esc(s.q) + "</p>";
 
@@ -4226,8 +4255,8 @@ function viewEditor(){
 
   h += '<div class="b" id="kotakSoal"' + (e.tipe === "kuis" ? "" : ' style="display:none"') + '>';
   h += '<label for="fSoal">Soal</label>';
-  h += '<textarea id="fSoal" class="mono" placeholder="1. Pertanyaan\u2026&#10;A. opsi&#10;B. opsi&#10;Jawaban: B&#10;Pembahasan: \u2026">' + esc(soalKeTeks(e.soal)) + "</textarea>";
-  h += '<span class="bantu">Tempel latihan soal apa adanya. Dikenali: <code>1.</code>, <code>A.</code>, <code>Jawaban: B</code>, <code>Pembahasan:</code>. JSON juga diterima. <b id="hitungSoal"></b></span></div>';
+  h += '<textarea id="fSoal" class="mono" placeholder="1. Pertanyaan\u2026&#10;Gambar: https://\u2026 (boleh dilewati)&#10;A. opsi&#10;B. opsi&#10;Jawaban: B&#10;Pembahasan: \u2026">' + esc(soalKeTeks(e.soal)) + "</textarea>";
+  h += '<span class="bantu">Tempel latihan soal apa adanya. Dikenali: <code>1.</code>, <code>A.</code>, <code>Jawaban: B</code>, <code>Pembahasan:</code>, dan <code>Gambar: https://\u2026</code> untuk soal bergambar. JSON juga diterima. <b id="hitungSoal"></b></span></div>';
 
   h += '<div class="b"><label for="fSumber">Sumber</label>';
   h += '<input id="fSumber" type="text" value="' + esc(e.sumber) + '" placeholder="Buku, pembimbing, atau tautan"></div>';
@@ -4805,7 +4834,7 @@ function viewTinjauan(){
    12. Alat
    ===================================================================== */
 
-var SKEMA = '[\n  {\n    "stase": "ipd",\n    "tipe": "outline",\n    "judul": "\u2026",\n    "tanggal": "YYYY-MM-DD",\n    "tag": ["\u2026"],\n    "sumber": "\u2026",\n    "isi": "markdown: ## judul, - daftar, **tebal**, tabel pipa",\n    "soal": [\n      {\n        "q": "pertanyaan",\n        "opsi": ["a","b","c","d"],\n        "jawaban": 0,\n        "penjelasan": "markdown"\n      }\n    ]\n  }\n]';
+var SKEMA = '[\n  {\n    "stase": "ipd",\n    "tipe": "outline",\n    "judul": "\u2026",\n    "tanggal": "YYYY-MM-DD",\n    "tag": ["\u2026"],\n    "sumber": "\u2026",\n    "isi": "markdown: ## judul, - daftar, **tebal**, tabel pipa",\n    "soal": [\n      {\n        "q": "pertanyaan",\n        "opsi": ["a","b","c","d"],\n        "jawaban": 0,\n        "gambar": "https://\\u2026 (kosongkan kalau tidak ada)",\n        "penjelasan": "markdown"\n      }\n    ]\n  }\n]';
 
 function promptOutline(){
   return "Aku koas dan punya arsip belajar berbasis web. Aku akan tempel materi di bawah.\n\n" +
@@ -4822,7 +4851,8 @@ function promptKuis(){
     "1. Rapikan jadi soal pilihan ganda yang bersih.\n" +
     "2. Pastikan kuncinya benar. Kalau kunci di soal aslinya keliru menurutmu, perbaiki dan sebutkan alasannya di pembahasan.\n" +
     "3. Tulis pembahasan yang menjelaskan kenapa kunci itu benar DAN kenapa opsi lain salah.\n" +
-    '4. Keluarkan sebagai JSON dengan skema di bawah, "tipe": "kuis", dalam satu blok kode.\n\n' +
+    "4. Kalau ada soal yang menyertakan gambar (EKG, rontgen, foto klinis, bagan), isi kolom \"gambar\" dengan alamat gambarnya. Harus alamat http/https yang memang ada di materi \u2014 jangan mengarang atau menebak alamat. Kalau tidak ada, kosongkan.\n" +
+    '5. Keluarkan sebagai JSON dengan skema di bawah, "tipe": "kuis", dalam satu blok kode.\n\n' +
     "Kode stase yang valid: " + semuaStase().map(function(s){ return s.id; }).join(", ") + "\n\nSKEMA:\n" + SKEMA + "\n\nLATIHAN SOAL:\n";
 }
 
@@ -4863,6 +4893,7 @@ function bagianKlarifikasi(){
       h += '<div class="tinjau-item">';
       h += '<div class="sl">' + esc(e ? e.judul : "(entri terhapus)") + " \u00B7 " + esc(tgl(k.pada)) + "</div>";
       h += '<p class="qq">' + esc(s ? s.q : "(soal tidak ditemukan)") + "</p>";
+      if(s) h += gambarSoal(s);
       if(k.catatan) h += '<p class="nn">' + esc(k.catatan) + "</p>";
       h += '<button class="t kcl bahaya" data-buang="' + esc(k.id) + '" type="button">Buang tanda</button>';
       h += "</div>";

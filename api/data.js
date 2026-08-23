@@ -472,6 +472,9 @@ function bersihEntri(e, akun) {
     return {
       q: String(s.q), opsi: s.opsi.map(String),
       jawaban: (j >= 0 && j < s.opsi.length) ? j : 0,
+      // Hanya http/https; tanpa saringan ini kolom gambar bisa diisi
+      // javascript: dan dijalankan di peramban pembaca lain.
+      gambar: /^https?:\/\//i.test(String(s.gambar || "")) ? String(s.gambar).slice(0, 2000) : "",
       penjelasan: String(s.penjelasan || "")
     };
   }) : [];
