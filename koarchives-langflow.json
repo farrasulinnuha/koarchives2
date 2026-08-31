@@ -1,0 +1,305 @@
+{
+  "name": "Koarchives - tanya arsip koas",
+  "description": "Mencari materi di Koarchives lalu menjawab berdasarkan isinya.",
+  "data": {
+    "nodes": [
+      {
+        "id": "ChatInput-1",
+        "type": "genericNode",
+        "position": {
+          "x": -500,
+          "y": 100
+        },
+        "data": {
+          "id": "ChatInput-1",
+          "type": "ChatInput",
+          "node": {
+            "template": {
+              "input_value": {
+                "type": "str",
+                "value": "",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "input_value",
+                "display_name": "Pertanyaan"
+              }
+            },
+            "display_name": "Pertanyaan",
+            "base_classes": [
+              "Message"
+            ],
+            "outputs": [
+              {
+                "name": "keluaran",
+                "display_name": "Output",
+                "types": [
+                  "Message"
+                ],
+                "selected": "Message",
+                "method": "build"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "APIRequest-1",
+        "type": "genericNode",
+        "position": {
+          "x": -150,
+          "y": 100
+        },
+        "data": {
+          "id": "APIRequest-1",
+          "type": "APIRequest",
+          "node": {
+            "template": {
+              "urls": {
+                "type": "list",
+                "value": [
+                  "https://koarchives.vercel.app/api/data"
+                ],
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "urls",
+                "display_name": "URL"
+              },
+              "method": {
+                "type": "str",
+                "value": "POST",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "method",
+                "display_name": "Method"
+              },
+              "headers": {
+                "type": "dict",
+                "value": {
+                  "Content-Type": "application/json"
+                },
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "headers",
+                "display_name": "Headers"
+              },
+              "body": {
+                "type": "dict",
+                "value": {
+                  "aksi": "cari",
+                  "kunci": "GANTI_DENGAN_API_KUNCI",
+                  "q": "{pertanyaan}",
+                  "batas": 3
+                },
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "body",
+                "display_name": "Body"
+              }
+            },
+            "display_name": "Cari di Koarchives",
+            "base_classes": [
+              "Data"
+            ],
+            "outputs": [
+              {
+                "name": "keluaran",
+                "display_name": "Output",
+                "types": [
+                  "Data"
+                ],
+                "selected": "Data",
+                "method": "build"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "Prompt-1",
+        "type": "genericNode",
+        "position": {
+          "x": 200,
+          "y": 100
+        },
+        "data": {
+          "id": "Prompt-1",
+          "type": "Prompt",
+          "node": {
+            "template": {
+              "template": {
+                "type": "prompt",
+                "value": "Kamu asisten belajar koas. Jawab HANYA berdasarkan materi arsip di bawah.\nKalau materinya tidak memuat jawabannya, katakan terus terang dan jangan mengarang.\nSebutkan judul entri yang kamu pakai.\n\nMATERI ARSIP:\n{arsip}\n\nPERTANYAAN:\n{pertanyaan}",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "template",
+                "display_name": "Template"
+              }
+            },
+            "display_name": "Pemicu",
+            "base_classes": [
+              "Message"
+            ],
+            "outputs": [
+              {
+                "name": "keluaran",
+                "display_name": "Output",
+                "types": [
+                  "Message"
+                ],
+                "selected": "Message",
+                "method": "build"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "Model-1",
+        "type": "genericNode",
+        "position": {
+          "x": 550,
+          "y": 100
+        },
+        "data": {
+          "id": "Model-1",
+          "type": "LanguageModelComponent",
+          "node": {
+            "template": {
+              "provider": {
+                "type": "str",
+                "value": "Google Generative AI",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "provider",
+                "display_name": "Penyedia"
+              },
+              "model_name": {
+                "type": "str",
+                "value": "gemini-2.5-flash",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "model_name",
+                "display_name": "Model"
+              },
+              "api_key": {
+                "type": "str",
+                "value": "",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "api_key",
+                "display_name": "API Key",
+                "password": true
+              }
+            },
+            "display_name": "Model AI",
+            "base_classes": [
+              "Message"
+            ],
+            "outputs": [
+              {
+                "name": "keluaran",
+                "display_name": "Output",
+                "types": [
+                  "Message"
+                ],
+                "selected": "Message",
+                "method": "build"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "ChatOutput-1",
+        "type": "genericNode",
+        "position": {
+          "x": 880,
+          "y": 100
+        },
+        "data": {
+          "id": "ChatOutput-1",
+          "type": "ChatOutput",
+          "node": {
+            "template": {
+              "input_value": {
+                "type": "str",
+                "value": "",
+                "show": true,
+                "required": false,
+                "advanced": false,
+                "name": "input_value",
+                "display_name": "Jawaban"
+              }
+            },
+            "display_name": "Jawaban",
+            "base_classes": [
+              "Message"
+            ],
+            "outputs": [
+              {
+                "name": "keluaran",
+                "display_name": "Output",
+                "types": [
+                  "Message"
+                ],
+                "selected": "Message",
+                "method": "build"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "ChatInput-1",
+        "target": "APIRequest-1",
+        "sourceHandle": "keluaran",
+        "targetHandle": "body"
+      },
+      {
+        "id": "e2",
+        "source": "APIRequest-1",
+        "target": "Prompt-1",
+        "sourceHandle": "keluaran",
+        "targetHandle": "arsip"
+      },
+      {
+        "id": "e3",
+        "source": "ChatInput-1",
+        "target": "Prompt-1",
+        "sourceHandle": "keluaran",
+        "targetHandle": "pertanyaan"
+      },
+      {
+        "id": "e4",
+        "source": "Prompt-1",
+        "target": "Model-1",
+        "sourceHandle": "keluaran",
+        "targetHandle": "input_value"
+      },
+      {
+        "id": "e5",
+        "source": "Model-1",
+        "target": "ChatOutput-1",
+        "sourceHandle": "keluaran",
+        "targetHandle": "input_value"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 0.8
+    }
+  }
+}

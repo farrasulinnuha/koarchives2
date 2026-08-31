@@ -628,6 +628,45 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    /* ---- baca arsip lewat kunci API (untuk Langflow dsb) ----
+       Sengaja sebelum cek token: ini jalur mesin, bukan pemakai. Mati total
+       kalau API_KUNCI belum diisi, jadi tidak ada endpoint terbuka yang
+       tidak sengaja aktif. */
+    if (aksi === "cari") {
+      var kunciApi = process.env.API_KUNCI || "";
+      if (!kunciApi) {
+        return res.status(403).json({ galat: "Akses API belum diaktifkan. Isi API_KUNCI di Vercel." });
+      }
+      if (!samaAman(String(b.kunci || ""), kunciApi)) {
+        return res.status(401).json({ galat: "Kunci API salah." });
+      }
+
+      var q = String(b.q || "").toLowerCase().trim();
+      var stQ = String(b.stase || "").toLowerCase().trim();
+      var batas = Math.min(Math.max(parseInt(b.batas, 10) || 5, 1), 20);
+      var semuaC = (await bacaArsip()).entri || [];
+
+      var cocok = semuaC.filter(function (e) {
+        if (e.status !== "terbit") return false;
+        if (stQ && String(e.stase).toLowerCase() !== stQ) return false;
+        if (!q) return true;
+        var bahan = (e.judul + " " + (e.tag || []).join(" ") + " " + e.isi).toLowerCase();
+        // Semua kata harus ada; cukup untuk pencarian sederhana dan tidak
+        // butuh indeks apa pun.
+        return q.split(/\s+/).every(function (kata) { return bahan.indexOf(kata) !== -1; });
+      }).slice(0, batas).map(function (e) {
+        return {
+          judul: e.judul, stase: e.stase, tipe: e.tipe, tanggal: e.tanggal,
+          tag: e.tag || [], sumber: e.sumber || "", isi: e.isi || "",
+          soal: (e.soal || []).map(function (x) {
+            return { q: x.q, opsi: x.opsi, jawaban: x.jawaban, penjelasan: x.penjelasan };
+          })
+        };
+      });
+
+      return res.status(200).json({ jumlah: cocok.length, entri: cocok });
+    }
+
     /* ---- daftar sendiri ----
        Sengaja tanpa token: ini justru jalannya orang yang belum punya akun.
        Akun hasil pendaftaran SELALU pengakses bertingkat publik, apa pun
