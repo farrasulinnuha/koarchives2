@@ -4,6 +4,9 @@
   "functions": {
     "api/claude.js": {
       "maxDuration": 60
+    },
+    "api/langflow.js": {
+      "maxDuration": 60
     }
   },
   "headers": [

@@ -529,7 +529,7 @@ var TUGAS = {
   }
 };
 
-module.exports = async function handler(req, res) {
+async function legacyHandler(req, res) {
   res.setHeader("Cache-Control", "no-store");
 
   if (req.method !== "POST") {
@@ -1037,3 +1037,12 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ galat: String((err && err.message) || err) });
   }
 };
+
+/* Compatibility entrypoint: the existing single-file frontend already calls
+   /api/claude. When Langflow is configured, keep that stable browser contract
+   and route it to the Langflow proxy. The legacy handler remains available to
+   api/langflow.js for image/PDF OCR and URL ingestion. */
+var pakaiLangflow = !!(process.env.LANGFLOW_URL || process.env.LANGFLOW_SERVER_URL);
+var handlerUtama = pakaiLangflow ? require("./langflow.js") : legacyHandler;
+handlerUtama.legacy = legacyHandler;
+module.exports = handlerUtama;
